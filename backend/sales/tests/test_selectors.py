@@ -6,7 +6,11 @@ from django.test import TestCase
 
 from customers.tests.factories import make_customer, make_preorder, make_stringing_order
 from sales.models import Payment, Sale
-from sales.selectors import net_paid_expression, net_paid_subquery
+from sales.selectors import (
+    completed_sales,
+    net_paid_expression,
+    net_paid_subquery,
+)
 from sales.services import (
     create_draft_sale,
     finalize_sale,
@@ -113,3 +117,34 @@ class NetPaidTests(TestCase):
             .p,
             D("2000.00"),
         )
+
+
+class CompletedSalesTests(TestCase):
+    """completed_sales() is the revenue rule for reports (009 R2)."""
+
+    def setUp(self):
+        from datetime import date
+
+        self.date = date
+        self.user = make_user()
+        self.product = make_product(stock_quantity=100, selling_price=D("100.00"))
+
+    def sale(self, sale_date, *, status=Sale.Status.COMPLETED):
+        draft = create_draft_sale(user=self.user, items=[line(self.product, 1)])
+        sale = finalize_sale(draft.pk, self.user)
+        Sale.objects.filter(pk=sale.pk).update(status=status, sale_date=sale_date)
+        return sale
+
+    def test_only_completed_sales_inside_the_inclusive_range(self):
+        d = self.date
+        first = self.sale(d(2026, 11, 1))
+        last = self.sale(d(2026, 11, 20))
+        self.sale(d(2026, 10, 31))
+        self.sale(d(2026, 11, 21))
+        self.sale(d(2026, 11, 5), status=Sale.Status.PENDING_PAYMENT)
+        self.sale(d(2026, 11, 5), status=Sale.Status.CANCELLED)
+        create_draft_sale(user=self.user, items=[line(self.product, 1)])
+
+        result = completed_sales(d(2026, 11, 1), d(2026, 11, 20))
+
+        self.assertEqual({s.pk for s in result}, {first.pk, last.pk})

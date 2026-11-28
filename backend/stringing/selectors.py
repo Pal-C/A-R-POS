@@ -281,6 +281,35 @@ def _money_sum(expression, condition):
     return Coalesce(Sum(expression, filter=condition), ZERO, output_field=MONEY)
 
 
+def recognized_filter(start, end):
+    """
+    Orders whose revenue counts in the aware range [start, end): not
+    cancelled and paid in full inside it (FR-026, research R3). Shared with
+    ``reports.selectors`` so every report uses the same rule.
+    """
+    return (
+        ~Q(status=StringingOrder.Status.CANCELLED)
+        & Q(paid_in_full_at__gte=start)
+        & Q(paid_in_full_at__lt=end)
+    )
+
+
+def after_pickup_refunds(start, end):
+    """
+    Posted refunds on completed orders, made after pickup and dated in the
+    aware range [start, end). Earlier refunds reopened the balance and had
+    to be paid again before completion, so they are not deducted.
+    """
+    return Payment.objects.filter(
+        Q(payment_date__gte=start)
+        & Q(payment_date__lt=end)
+        & Q(payment_date__gte=F("stringing_order__completed_at")),
+        stringing_order__status=StringingOrder.Status.COMPLETED,
+        payment_type=Payment.PaymentType.REFUND,
+        status=Payment.Status.POSTED,
+    )
+
+
 def revenue_report(date_from, date_to):
     """
     Stringing revenue for store-local dates ``date_from``..``date_to``
@@ -297,9 +326,7 @@ def revenue_report(date_from, date_to):
 
     start, end = local_day_range(date_from, date_to)
     not_cancelled = ~Q(status=StringingOrder.Status.CANCELLED)
-    recognized = (
-        not_cancelled & Q(paid_in_full_at__gte=start) & Q(paid_in_full_at__lt=end)
-    )
+    recognized = recognized_filter(start, end)
     cancelled = Q(cancelled_at__gte=start) & Q(cancelled_at__lt=end)
 
     totals = StringingOrder.objects.filter(recognized | cancelled).aggregate(
@@ -332,16 +359,7 @@ def revenue_report(date_from, date_to):
         )
     )
 
-    refunds = Payment.objects.filter(
-        Q(payment_date__gte=start)
-        & Q(payment_date__lt=end)
-        # Only refunds made after pickup; earlier refunds reopened the
-        # balance and had to be paid again before completion.
-        & Q(payment_date__gte=F("stringing_order__completed_at")),
-        stringing_order__status=StringingOrder.Status.COMPLETED,
-        payment_type=Payment.PaymentType.REFUND,
-        status=Payment.Status.POSTED,
-    )
+    refunds = after_pickup_refunds(start, end)
     total_refunds = refunds.aggregate(
         total=Coalesce(Sum("amount"), ZERO, output_field=MONEY)
     )["total"]
