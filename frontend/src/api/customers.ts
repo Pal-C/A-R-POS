@@ -14,7 +14,9 @@ export interface CustomerListItem {
 }
 
 export interface CustomerArchiveEvent {
-  action: 'ARCHIVED' | 'REACTIVATED'
+  action: 'ARCHIVED' | 'REACTIVATED' | 'DELETED'
+  /** Why the customer was removed; blank for reactivations (specs/008-customer-ui/data-model.md). */
+  reason: string
   performed_by: number
   performed_by_name: string
   created_at: DateTime
@@ -37,6 +39,20 @@ export interface Customer extends CustomerListItem {
   updated_at: DateTime
   last_archive_event: CustomerArchiveEvent | null
   summary: CustomerSummary
+}
+
+/** A row of the Customers list page: adds the address and the non-draft sales count. */
+export interface CustomerRow extends CustomerListItem {
+  address: string
+  sales_count: number
+}
+
+/** POST /customers/{id}/remove/ deletes a customer with no history and archives the rest. */
+export type RemoveOutcome = 'DELETED' | 'ARCHIVED'
+
+export interface CustomerRemoveResult {
+  outcome: RemoveOutcome
+  customer: Customer | null
 }
 
 /** Create/update responses also report other active customers sharing the phone number. */
@@ -104,13 +120,16 @@ export const customerKeys = {
 }
 
 export const customersApi = {
-  list: (params?: CustomerListParams): Promise<Paginated<CustomerListItem>> =>
-    apiGetPage<CustomerListItem>('/customers/', params),
+  list: (params?: CustomerListParams): Promise<Paginated<CustomerRow>> => apiGetPage<CustomerRow>('/customers/', params),
   get: (id: number): Promise<Customer> => apiGet<Customer>(`/customers/${id}/`),
   create: (body: CustomerWrite): Promise<CustomerWriteResult> => apiPost<CustomerWriteResult>('/customers/', body),
   update: (id: number, body: Partial<CustomerWrite>): Promise<CustomerWriteResult> =>
     apiPatch<CustomerWriteResult>(`/customers/${id}/`, body),
-  remove: (id: number): Promise<void> => apiDelete(`/customers/${id}/`),
+  /** Permanent delete of a customer with no history (requires customers.delete_customer). */
+  deletePermanently: (id: number): Promise<void> => apiDelete(`/customers/${id}/`),
+  /** Delete-or-archive with a reason (requires customers.archive_customer). */
+  remove: (id: number, body: { reason: string }): Promise<CustomerRemoveResult> =>
+    apiPost<CustomerRemoveResult>(`/customers/${id}/remove/`, body),
   archive: (id: number): Promise<Customer> => apiPost<Customer>(`/customers/${id}/archive/`),
   reactivate: (id: number): Promise<Customer> => apiPost<Customer>(`/customers/${id}/reactivate/`),
   phoneMatches: (phone: string, excludeId?: number): Promise<CustomerListItem[]> =>

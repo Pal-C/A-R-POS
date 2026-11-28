@@ -22,10 +22,12 @@ export interface DataTableProps<T> {
   error: unknown
   /** Shown when the request succeeded with no rows. */
   empty: ReactNode
+  /** When set, a failed load offers a Retry button. */
+  onRetry?: () => void
 }
 
 /** The light-blue-header table from the references, with built-in loading/error/empty states. */
-export function DataTable<T>({ caption, columns, rows, rowKey, rowActions, isPending, error, empty }: DataTableProps<T>) {
+export function DataTable<T>({ caption, columns, rows, rowKey, rowActions, isPending, error, empty, onRetry }: DataTableProps<T>) {
   const isEmpty = !isPending && !error && (rows?.length ?? 0) === 0
   return (
     <div className="ar-table">
@@ -71,6 +73,11 @@ export function DataTable<T>({ caption, columns, rows, rowKey, rowActions, isPen
             {null}
           </QueryState>
           {isEmpty && empty}
+          {!!error && onRetry && (
+            <button type="button" className="btn ar-btn ar-btn--secondary" onClick={onRetry}>
+              Retry
+            </button>
+          )}
         </div>
       )}
     </div>

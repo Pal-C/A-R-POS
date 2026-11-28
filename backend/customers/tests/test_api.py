@@ -40,7 +40,15 @@ class CustomerListAPITests(CustomerAPITestCase):
         self.assertEqual(len(response.data["results"]), 20)
         self.assertEqual(
             set(response.data["results"][0]),
-            {"id", "full_name", "phone_number", "email", "is_active"},
+            {
+                "id",
+                "full_name",
+                "phone_number",
+                "email",
+                "is_active",
+                "address",
+                "sales_count",
+            },
         )
 
     def test_search_and_status(self):
@@ -485,3 +493,114 @@ class CustomerArchiveDeleteAPITests(CustomerAPITestCase):
         self.assertEqual(self.client.delete(self.detail_url(999999)).status_code, 404)
         self.client.force_authenticate(self.archiver)
         self.assertEqual(self.client.post(self.action("archive", 999999)).status_code, 404)
+
+
+# ---------------------------------------------------------------------------
+# 008: list row fields and the remove action
+# ---------------------------------------------------------------------------
+
+
+class CustomerListRowAPITests(CustomerAPITestCase):
+    def test_list_items_include_address_and_sales_count(self):
+        from customers.tests.factories import make_finalized_sale
+
+        customer = make_customer(full_name="Natasha Hams", address="Cebu City")
+        make_finalized_sale(customer, self.user)
+
+        item = self.client.get(self.list_url).data["results"][0]
+
+        self.assertEqual(item["address"], "Cebu City")
+        self.assertEqual(item["sales_count"], 1)
+
+    def test_list_query_count_is_constant(self):
+        from customers.tests.factories import make_finalized_sale
+
+        for _ in range(5):
+            make_finalized_sale(make_customer(), self.user)
+
+        self.assertEqual(self.count_queries("get", self.list_url), 2)
+
+    def test_phone_matches_shape_is_unchanged(self):
+        make_customer(phone_number="0917 123 4567")
+        response = self.client.get(
+            reverse("customer-phone-matches"), {"phone": "09171234567"}
+        )
+        self.assertEqual(
+            set(response.data[0]),
+            {"id", "full_name", "phone_number", "email", "is_active"},
+        )
+
+
+class RemoveCustomerAPITests(CustomerAPITestCase):
+    def setUp(self):
+        super().setUp()
+        self.customer = make_customer(full_name="Ana Reyes")
+        self.manager = make_user(permissions=["archive_customer", "delete_customer"])
+        self.client.force_authenticate(self.manager)
+
+    def url(self, pk=None):
+        return reverse("customer-remove", kwargs={"pk": pk or self.customer.pk})
+
+    def test_unauthenticated(self):
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.post(self.url(), {"reason": "x"}).status_code, 401)
+
+    def test_requires_archive_permission(self):
+        self.client.force_authenticate(make_user(permissions=["delete_customer"]))
+        response = self.client.post(self.url(), {"reason": "x"}, format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_unknown_customer(self):
+        response = self.client.post(self.url(999999), {"reason": "x"}, format="json")
+        self.assertEqual(response.status_code, 404)
+
+    def test_reason_validation(self):
+        for body in ({}, {"reason": "  "}, {"reason": "x" * 501}):
+            with self.subTest(body=str(body)[:20]):
+                response = self.client.post(self.url(), body, format="json")
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("reason", response.data)
+
+    def test_deletes_customer_without_history(self):
+        response = self.client.post(self.url(), {"reason": "Duplicate"}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"outcome": "DELETED", "customer": None})
+
+    def test_archives_customer_with_history_and_exposes_reason(self):
+        from customers.tests.factories import make_finalized_sale
+
+        make_finalized_sale(self.customer, self.user)
+
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.post(self.url(), {"reason": "Moved"}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["outcome"], "ARCHIVED")
+        self.assertFalse(response.data["customer"]["is_active"])
+        self.assertEqual(
+            response.data["customer"]["last_archive_event"]["reason"], "Moved"
+        )
+        self.assertLess(len(ctx.captured_queries), 25)
+
+        detail = self.client.get(self.detail_url(self.customer.pk)).data
+        self.assertEqual(detail["last_archive_event"]["reason"], "Moved")
+
+    def test_customer_deleted_after_lookup_is_404(self):
+        from unittest import mock
+
+        from customers.models import Customer
+
+        with mock.patch(
+            "customers.views.remove_customer", side_effect=Customer.DoesNotExist
+        ):
+            response = self.client.post(self.url(), {"reason": "x"}, format="json")
+        self.assertEqual(response.status_code, 404)
+
+    def test_already_removed(self):
+        from customers.tests.factories import make_finalized_sale
+
+        make_finalized_sale(self.customer, self.user)
+        self.client.post(self.url(), {"reason": "Moved"}, format="json")
+        response = self.client.post(self.url(), {"reason": "Again"}, format="json")
+        self.assertEqual(response.status_code, 400)

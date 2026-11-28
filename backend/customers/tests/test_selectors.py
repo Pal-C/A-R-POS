@@ -262,3 +262,39 @@ class StringingAddOnTotalsTests(TestCase):
         )
         row = stringing_history(customer).get(pk=order.pk)
         self.assertEqual(row.order_total, Decimal("520.00"))
+
+
+class ListSalesCountTests(TestCase):
+    """sales_count in the list matches customer_summary (008 research R3)."""
+
+    def setUp(self):
+        from customers.tests.factories import make_finalized_sale, make_user
+        from sales.services import cancel_sale, create_draft_sale
+        from sales.tests.factories import line, make_product
+
+        self.user = make_user()
+        self.buyer = make_customer(full_name="Buyer")
+        self.nobody = make_customer(full_name="Nobody")
+        make_finalized_sale(self.buyer, self.user)
+        cancelled = make_finalized_sale(self.buyer, self.user)
+        cancel_sale(sale_id=cancelled.pk, user=self.user, reason="Test")
+        create_draft_sale(
+            user=self.user, customer=self.buyer, items=[line(make_product(), 1)]
+        )
+
+    def counts(self, query="", status="active"):
+        return {c.full_name: c.sales_count for c in search_customers(query, status)}
+
+    def test_excludes_drafts_includes_cancelled_and_matches_summary(self):
+        from customers.selectors import customer_summary
+
+        counts = self.counts()
+        self.assertEqual(counts, {"Buyer": 2, "Nobody": 0})
+        self.assertEqual(counts["Buyer"], customer_summary(self.buyer)["sales_count"])
+
+    def test_filters_still_apply_with_the_annotation(self):
+        self.assertEqual(self.counts("buy"), {"Buyer": 2})
+        self.buyer.is_active = False
+        self.buyer.save()
+        self.assertEqual(self.counts(status="archived"), {"Buyer": 2})
+        self.assertEqual(self.counts(), {"Nobody": 0})

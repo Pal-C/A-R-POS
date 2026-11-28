@@ -6,7 +6,7 @@ from django.db import connection
 from django.test import TransactionTestCase
 
 from customers.models import Customer
-from customers.services import delete_customer
+from customers.services import delete_customer, remove_customer
 from customers.tests.factories import make_customer, make_user
 from sales.models import Sale
 from sales.services import create_draft_sale
@@ -66,6 +66,39 @@ class DeleteRaceTests(TransactionTestCase):
             self.assertEqual(sales, 1)
 
     def test_delete_and_attach_never_both_succeed(self):
+        for attempt in range(3):
+            with self.subTest(attempt=attempt):
+                self.attempt()
+
+
+class RemoveRaceTests(TransactionTestCase):
+    """remove_customer decides under the row lock, so history is never orphaned."""
+
+    def attempt(self):
+        user = make_user(permissions=["archive_customer", "delete_customer"])
+        product = make_product()
+        customer = make_customer()
+
+        outcomes = race(
+            remove=lambda: remove_customer(customer.pk, user, "Race"),
+            attach=lambda: create_draft_sale(
+                user=user, customer=customer, items=[line(product, 1)]
+            ),
+        )
+
+        self.assertEqual(outcomes["remove"], "ok", outcomes)
+        row = Customer.objects.filter(pk=customer.pk).first()
+        sales = Sale.objects.filter(customer_id=customer.pk).count()
+        if row is None:
+            # Deleted first: the attach must have failed.
+            self.assertNotEqual(outcomes["attach"], "ok")
+            self.assertEqual(sales, 0)
+        elif outcomes["attach"] == "ok":
+            # Attached first: the customer was archived, history kept.
+            self.assertFalse(row.is_active)
+            self.assertEqual(sales, 1)
+
+    def test_remove_and_attach(self):
         for attempt in range(3):
             with self.subTest(attempt=attempt):
                 self.attempt()

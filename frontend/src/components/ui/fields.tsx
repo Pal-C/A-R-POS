@@ -161,7 +161,7 @@ export function SelectField({ label, name, value, onChange, error, hint, require
   )
 }
 
-export function TextAreaField({ label, name, value, onChange, error, hint, required, className, rows = 3, ...input }: BaseFieldProps & { rows?: number }) {
+export function TextAreaField({ label, name, value, onChange, error, hint, required, className, rows = 3, ...input }: BaseFieldProps & { rows?: number; maxLength?: number }) {
   const id = `${name}-${useId()}`
   return (
     <FieldShell id={id} label={label} error={error} hint={hint} required={required} className={className}>

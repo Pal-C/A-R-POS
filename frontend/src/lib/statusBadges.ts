@@ -29,6 +29,10 @@ export const STATUS_BADGES = {
     COMPLETED: { label: 'Completed', tone: 'navy' },
     CANCELLED: { label: 'Cancelled', tone: 'black' },
   },
+  customer: {
+    active: { label: 'Active', tone: 'navy' },
+    archived: { label: 'Removed', tone: 'muted' },
+  },
   preorder: {
     PENDING: { label: 'Pending', tone: 'outline' },
     ORDERED: { label: 'Ordered from Supplier', tone: 'sky' },

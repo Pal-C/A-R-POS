@@ -125,3 +125,39 @@ export function makeStringingOrder(overrides: Partial<import('../api/stringing')
     ...overrides,
   }
 }
+
+let nextCustomerId = 500
+
+export function makeCustomerRow(overrides: Partial<import('../api/customers').CustomerRow> = {}): import('../api/customers').CustomerRow {
+  const id = overrides.id ?? nextCustomerId++
+  return {
+    id,
+    full_name: `Customer ${id}`,
+    phone_number: '09982572933',
+    email: '',
+    is_active: true,
+    address: 'Cebu City',
+    sales_count: 0,
+    ...overrides,
+  }
+}
+
+export function makeCustomer(overrides: Partial<import('../api/customers').Customer> = {}): import('../api/customers').Customer {
+  return {
+    ...makeCustomerRow(overrides),
+    notes: '',
+    created_at: '2026-11-01T00:00:00Z',
+    updated_at: '2026-11-01T00:00:00Z',
+    last_archive_event: null,
+    summary: {
+      sales_count: 0,
+      stringing_orders_count: 0,
+      preorders_count: 0,
+      total_spent: '0.00',
+      outstanding_balance: '0.00',
+      open_preorders_count: 0,
+      unfinished_stringing_orders_count: 0,
+    },
+    ...overrides,
+  }
+}

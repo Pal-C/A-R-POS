@@ -71,6 +71,10 @@ src/
 - **Sales** (`features/sales`): the cart is a pure reducer (`cartReducer.ts`). Completing a
   sale calls the single, idempotent `POST /api/sales/checkout/` with the cart's
   `client_transaction_id`, so a retry after a network error never creates a second sale.
+- **Customers** (`features/customers`): Add and Edit share `CustomerFormDialog` (Edit sends
+  only the changed fields). Remove calls `POST /api/customers/{id}/remove/`, and the server
+  decides whether to delete the customer (no history) or archive them. The UI calls archived
+  customers "Removed".
 - **Design tokens**: colors, fonts, radii and shadows live only in `src/styles/_tokens.scss`.
   Components use the Sass variables or the `--ar-*` custom properties. Never hardcode a color.
 - **Shared components first**: build screens from `components/ui` (constitution Principle III).

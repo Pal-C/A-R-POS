@@ -35,14 +35,18 @@ STATUS_FILTERS = {
 
 def search_customers(query="", status="active"):
     """
-    Customers ordered by name, filtered by archive status and an optional
-    search: phone-like text matches the normalized phone, anything else
-    matches the name (case-insensitive substring).
+    Customers ordered by name, annotated with ``sales_count`` (non-draft
+    sales), filtered by archive status and an optional search: phone-like
+    text matches the normalized phone, anything else matches the name
+    (case-insensitive substring).
     """
     if status not in STATUS_FILTERS:
         raise ValidationError({"status": f"Use one of: {', '.join(STATUS_FILTERS)}."})
 
-    queryset = Customer.objects.filter(**STATUS_FILTERS[status])
+    queryset = Customer.objects.filter(**STATUS_FILTERS[status]).annotate(
+        # Same rule as customer_summary()["sales_count"] (008 research R3).
+        sales_count=Count("sales", filter=~Q(sales__status=Sale.Status.DRAFT))
+    )
     query = (query or "").strip()
 
     if query:

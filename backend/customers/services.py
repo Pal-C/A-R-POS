@@ -7,7 +7,7 @@ business-rule violations (field errors are keyed by field name) and
 """
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import models, transaction
 
 from customers.models import Customer, CustomerAuditEvent
 from customers.phone import PHONE_CHARACTERS
@@ -109,20 +109,22 @@ def ensure_usable(customer):
         )
 
 
-def _record(action, customer, user):
+def _record(action, customer, user, reason=""):
     CustomerAuditEvent.objects.create(
         action=action,
         customer_ref=customer.pk,
         customer_name=customer.full_name,
         performed_by=user,
+        reason=reason,
     )
 
 
 @transaction.atomic
-def archive_customer(customer_id, user):
+def archive_customer(customer_id, user, reason=""):
     """
     Archives an active customer. Their sales, stringing orders, pre-orders
-    and payments are untouched (FR-016).
+    and payments are untouched (FR-016). ``reason`` is stored on the audit
+    event.
 
     Side effects: sets ``is_active`` to False and writes an ARCHIVED audit
     event.
@@ -134,7 +136,7 @@ def archive_customer(customer_id, user):
 
     customer.is_active = False
     customer.save(update_fields=["is_active", "updated_at"])
-    _record(CustomerAuditEvent.Action.ARCHIVED, customer, user)
+    _record(CustomerAuditEvent.Action.ARCHIVED, customer, user, reason)
 
     return customer
 
@@ -170,7 +172,7 @@ def has_history(customer):
 
 
 @transaction.atomic
-def delete_customer(customer_id, user):
+def delete_customer(customer_id, user, reason=""):
     """
     Permanently deletes a customer who has no history (FR-019a). Customers
     with any sales, stringing orders or pre-orders are refused and must be
@@ -180,13 +182,67 @@ def delete_customer(customer_id, user):
     same time either is seen here or fails its own foreign-key check
     (research R6). ``PROTECT`` foreign keys back this up.
 
-    Side effects: writes a DELETED audit event (keeping the customer's id
-    and name), then deletes the Customer row.
+    Side effects: writes a DELETED audit event (keeping the customer's id,
+    name and ``reason``), then deletes the Customer row.
     """
     customer = Customer.objects.select_for_update().get(pk=customer_id)
 
     if has_history(customer):
         raise ValidationError(HAS_HISTORY_MESSAGE)
 
-    _record(CustomerAuditEvent.Action.DELETED, customer, user)
+    _record(CustomerAuditEvent.Action.DELETED, customer, user, reason)
     customer.delete()
+
+
+REASON_MAX_LENGTH = CustomerAuditEvent._meta.get_field("reason").max_length
+DELETE_PERMISSION = "customers.delete_customer"
+
+
+class RemoveOutcome(models.TextChoices):
+    DELETED = "DELETED", "Deleted"
+    ARCHIVED = "ARCHIVED", "Archived"
+
+
+def _clean_reason(reason):
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValidationError(
+            {"reason": ["Enter a reason for removing this customer."]}
+        )
+    if len(reason) > REASON_MAX_LENGTH:
+        raise ValidationError(
+            {
+                "reason": [
+                    f"Ensure this field has no more than {REASON_MAX_LENGTH} "
+                    "characters."
+                ]
+            }
+        )
+    return reason
+
+
+@transaction.atomic
+def remove_customer(customer_id, user, reason):
+    """
+    Removes a customer in one step (008 research R1): permanently deletes a
+    customer with no history when ``user`` may delete customers, and
+    archives them otherwise. Decided under the customer's row lock, so a
+    record attached at the same time is either seen here or rejected.
+
+    Returns ``(RemoveOutcome, customer or None)``.
+
+    Side effects: writes an ARCHIVED or DELETED audit event with the trimmed
+    ``reason``, then archives or deletes the Customer row. Linked sales,
+    stringing orders, pre-orders and payments are never modified.
+    """
+    reason = _clean_reason(reason)
+    customer = Customer.objects.select_for_update().get(pk=customer_id)
+
+    if user.has_perm(DELETE_PERMISSION) and not has_history(customer):
+        delete_customer(customer.pk, user, reason)
+        return RemoveOutcome.DELETED, None
+
+    if not customer.is_active:
+        raise ValidationError("This customer is already removed.")
+
+    return RemoveOutcome.ARCHIVED, archive_customer(customer.pk, user, reason)

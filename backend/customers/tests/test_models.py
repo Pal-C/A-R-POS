@@ -34,3 +34,18 @@ class CustomerModelTests(TestCase):
                 content_type__app_label="customers", codename="archive_customer"
             ).exists()
         )
+
+
+class AuditEventReasonTests(TestCase):
+    def test_reason_defaults_to_blank(self):
+        from customers.models import CustomerAuditEvent
+        from customers.tests.factories import make_user
+
+        event = CustomerAuditEvent.objects.create(
+            action=CustomerAuditEvent.Action.REACTIVATED,
+            customer_ref=1,
+            customer_name="Ana",
+            performed_by=make_user(),
+        )
+        event.refresh_from_db()
+        self.assertEqual(event.reason, "")
