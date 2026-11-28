@@ -22,7 +22,7 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce
 
-from sales.models import Payment
+from sales.models import Payment, Sale
 
 MONEY = DecimalField(max_digits=14, decimal_places=2)
 ZERO = Value(Decimal("0.00"), output_field=MONEY)
@@ -73,3 +73,18 @@ def net_paid_subquery(order_field):
         .values("net")
     )
     return Coalesce(Subquery(per_order, output_field=MONEY), ZERO, output_field=MONEY)
+
+
+def completed_sales(date_from, date_to):
+    """
+    Sales that count as revenue for store-local dates ``date_from``..
+    ``date_to`` inclusive: COMPLETED (fully paid) with a business date in
+    the range. Backdated sales count on their ``sale_date``; drafts, sales
+    awaiting payment and cancelled sales never count. Used by
+    ``reports.selectors``.
+    """
+    return Sale.objects.filter(
+        status=Sale.Status.COMPLETED,
+        sale_date__gte=date_from,
+        sale_date__lte=date_to,
+    )

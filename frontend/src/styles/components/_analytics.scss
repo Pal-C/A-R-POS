@@ -1,0 +1,331 @@
+// Reports & Analytics (specs/009-analytics): period picker, bar chart,
+// best sellers, stringing stats and revenue mix.
+
+.ar-analytics__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ar-analytics__body {
+  transition: opacity 0.15s ease;
+}
+
+// Previous figures stay, dimmed, while a new period loads (FR-017).
+.ar-analytics__body--stale {
+  opacity: 0.55;
+}
+
+.ar-analytics__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: 1.1rem;
+
+  @media (max-width: 1199.98px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ar-analytics__empty {
+  margin: 0;
+  padding: 1.5rem 0;
+  color: $ar-grey-600;
+}
+
+// Period picker ---------------------------------------------------------
+
+.ar-period {
+  position: relative;
+}
+
+.ar-period__button {
+  text-transform: uppercase;
+}
+
+.ar-period__panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  display: grid;
+  gap: 0.75rem;
+  width: min(300px, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid $ar-grey-300;
+  border-radius: $ar-radius-card;
+  background: $ar-white;
+  box-shadow: $ar-shadow-dialog;
+}
+
+.ar-period__presets {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0 0 0.75rem;
+  border-bottom: 1px solid $ar-grey-300;
+  list-style: none;
+}
+
+.ar-period__preset {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: $ar-radius-control;
+  background: transparent;
+  color: $ar-ink-900;
+  text-align: left;
+
+  &:hover {
+    background: $ar-grey-100;
+  }
+
+  &:focus-visible {
+    outline: 3px solid $ar-yellow-400;
+    outline-offset: 1px;
+  }
+}
+
+.ar-period__preset--selected {
+  font-weight: 700;
+  color: $ar-navy-900;
+
+  &::after {
+    content: " ✓";
+  }
+}
+
+.ar-period__custom {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ar-period__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+// Bar chart -------------------------------------------------------------
+
+.ar-bars {
+  margin: 0;
+}
+
+.ar-bars__plot {
+  display: grid;
+  grid-template-columns: repeat(var(--ar-bar-count, 7), minmax(0, 1fr));
+  gap: 2px;
+  align-items: end;
+  height: 220px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-bars__item {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  height: 100%;
+  min-width: 0;
+
+  &:hover .ar-bars__bar {
+    background: $ar-navy-700;
+  }
+}
+
+.ar-bars__value {
+  margin-bottom: 0.3rem;
+  font-size: 0.8rem;
+  color: $ar-grey-600;
+  white-space: nowrap;
+}
+
+.ar-bars__track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  border-bottom: 1px solid $ar-grey-300;
+}
+
+.ar-bars__bar {
+  width: min(44px, 80%);
+  border-radius: 4px 4px 0 0;
+  background: $ar-sky-300;
+}
+
+.ar-bars__label {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  color: $ar-ink-900;
+  white-space: nowrap;
+}
+
+.ar-bars__item--highest {
+  .ar-bars__bar,
+  &:hover .ar-bars__bar {
+    background: $ar-navy-900;
+  }
+
+  .ar-bars__value {
+    font-weight: 700;
+    color: $ar-ink-900;
+  }
+}
+
+// Narrow screens: hide value labels when bars get thin; the hover title and
+// the table view still carry every value.
+@media (max-width: 767.98px) {
+  .ar-bars__plot {
+    height: 180px;
+  }
+
+  .ar-bars__value {
+    font-size: 0.7rem;
+  }
+}
+
+// Best sellers ----------------------------------------------------------
+
+.ar-ranking {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-ranking__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+}
+
+.ar-ranking__rank {
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: $ar-grey-200;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: $ar-ink-900;
+}
+
+.ar-ranking__rank--first {
+  background: $ar-yellow-400;
+}
+
+.ar-ranking__name {
+  display: grid;
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: $ar-ink-900;
+  overflow-wrap: anywhere;
+}
+
+.ar-ranking__units {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: $ar-grey-600;
+}
+
+.ar-ranking__revenue {
+  font-weight: 600;
+  color: $ar-navy-900;
+  white-space: nowrap;
+}
+
+// Stringing performance ---------------------------------------------------
+
+.ar-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 1.1rem;
+  margin: 0;
+}
+
+.ar-stats__item {
+  padding: 1.1rem 1.4rem;
+  border: 3px solid $ar-grey-300;
+  border-radius: $ar-radius-card;
+}
+
+.ar-stats__label {
+  font-weight: 500;
+  font-size: 0.95rem;
+  color: $ar-ink-900;
+}
+
+.ar-stats__value {
+  margin: 0.15rem 0;
+  font-family: $ar-font-heading;
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: $ar-navy-900;
+  overflow-wrap: anywhere;
+}
+
+.ar-stats__caption {
+  margin: 0;
+  font-size: 0.9rem;
+  color: $ar-grey-600;
+}
+
+// Revenue mix -----------------------------------------------------------
+
+.ar-mix {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  margin-bottom: 1.1rem;
+  overflow: hidden;
+  border-radius: 50rem;
+  background: $ar-grey-200;
+}
+
+.ar-mix__segment--products,
+.ar-mix__dot--products {
+  background: $ar-navy-900;
+}
+
+.ar-mix__segment--services,
+.ar-mix__dot--services {
+  background: $ar-yellow-400;
+}
+
+.ar-mix__legend {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ar-mix__legend-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  color: $ar-ink-900;
+}
+
+.ar-mix__dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+}
+
+.ar-mix__pct {
+  color: $ar-grey-600;
+}
+
+.ar-mix__amount {
+  font-weight: 600;
+  white-space: nowrap;
+}

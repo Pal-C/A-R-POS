@@ -124,7 +124,7 @@ description: "Task list for Customer Screens"
 
 - [X] T031 [P] Update frontend/README.md (Customers screen) and confirm the sidebar customer count still refreshes after add/remove.
 - [X] T032 Run the automated checks in specs/008-customer-ui/quickstart.md (backend tests, ruff, makemigrations --check; frontend lint, typecheck, test, build) and fix any failures.
-- [ ] T033 Walk through the manual scenarios in specs/008-customer-ui/quickstart.md in the running app.
+- [X] T033 Walk through the manual scenarios in specs/008-customer-ui/quickstart.md in the running app.
 
 ---
 

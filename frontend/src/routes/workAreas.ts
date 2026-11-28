@@ -1,4 +1,4 @@
-import { Clock, House, Package, PhilippinePeso, Ribbon, Users, type LucideIcon } from 'lucide-react'
+import { ChartNoAxesColumn, Clock, House, Package, PhilippinePeso, Ribbon, Users, type LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { Paginated } from '../api/client'
 import { customerKeys, customersApi } from '../api/customers'
@@ -53,7 +53,7 @@ const placeholder = () =>
 
 /**
  * Single source of truth for routes, page headers and the sidebar, in the order of
- * the Figma references. POS and Analytics are omitted until they exist (spec Q3).
+ * the Figma references. POS is omitted until it exists (spec Q3).
  */
 export const workAreas: WorkArea[] = [
   {
@@ -161,5 +161,13 @@ export const workAreas: WorkArea[] = [
     icon: Clock,
     load: placeholder,
     count: { noun: 'pre-orders', queryKey: preorderKeys.list(), fetch: () => preordersApi.list() },
+  },
+  {
+    path: '/analytics',
+    navLabel: 'Analytics',
+    title: 'Reports & Analytics',
+    subtitle: 'Sales, profit and stringing performance for the selected period',
+    icon: ChartNoAxesColumn,
+    load: () => import('../features/analytics/AnalyticsPage').then((m) => m.AnalyticsPage),
   },
 ]

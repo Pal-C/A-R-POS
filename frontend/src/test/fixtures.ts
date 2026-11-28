@@ -161,3 +161,36 @@ export function makeCustomer(overrides: Partial<import('../api/customers').Custo
     ...overrides,
   }
 }
+
+export function makeAnalyticsReport(overrides: Partial<import('../api/reports').AnalyticsReport> = {}): import('../api/reports').AnalyticsReport {
+  return {
+    date_from: '2026-11-01',
+    date_to: '2026-11-07',
+    grouping: 'day',
+    summary: {
+      sales_revenue: '58420.00',
+      completed_transactions: 142,
+      gross_profit: '21350.00',
+      service_revenue: '9800.00',
+      service_orders: 28,
+    },
+    buckets: [
+      { start: '2026-11-01', amount: '3200.00' },
+      { start: '2026-11-02', amount: '4100.00' },
+      { start: '2026-11-03', amount: '2800.00' },
+      { start: '2026-11-04', amount: '5200.00' },
+      { start: '2026-11-05', amount: '6400.00' },
+      { start: '2026-11-06', amount: '7900.00' },
+      { start: '2026-11-07', amount: '5600.00' },
+    ],
+    top_products: [
+      { product_id: 1, name: 'BG66 Ultimax', units_sold: 64, revenue: '28800.00' },
+      { product_id: 2, name: 'Super Grap', units_sold: 51, revenue: '6120.00' },
+      { product_id: 3, name: 'AS-50 Shuttlecock', units_sold: 23, revenue: '42550.00' },
+      { product_id: 4, name: 'Nanoflare 700', units_sold: 9, revenue: '88200.00' },
+    ],
+    stringing: { orders: 28, revenue: '9800.00', direct_cost: '2100.00' },
+    revenue_mix: { product_sales: '48620.00', service_revenue: '9800.00' },
+    ...overrides,
+  }
+}
