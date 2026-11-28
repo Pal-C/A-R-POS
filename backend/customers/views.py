@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,20 +18,32 @@ from customers.serializers import (
     CustomerDetailSerializer,
     CustomerListSerializer,
     CustomerPreorderHistorySerializer,
+    CustomerRowSerializer,
     CustomerSaleHistorySerializer,
     CustomerStringingHistorySerializer,
     CustomerWriteSerializer,
+    RemoveCustomerSerializer,
 )
-from customers.services import archive_customer, delete_customer, reactivate_customer
+from customers.services import (
+    archive_customer,
+    delete_customer,
+    reactivate_customer,
+    remove_customer,
+)
 
 ARCHIVE_PERMISSION = "customers.archive_customer"
 DELETE_PERMISSION = "customers.delete_customer"
 
 
 def run_service(func, *args, **kwargs):
-    """Calls a service or selector, converting Django validation errors to HTTP 400."""
+    """
+    Calls a service or selector, converting Django validation errors to HTTP
+    400 and a customer deleted since the view looked it up to HTTP 404.
+    """
     try:
         return func(*args, **kwargs)
+    except Customer.DoesNotExist:
+        raise NotFound("Customer not found.") from None
     except DjangoValidationError as exc:
         detail = exc.message_dict if hasattr(exc, "error_dict") else exc.messages
         raise ValidationError(detail) from None
@@ -60,7 +72,7 @@ class CustomerListCreateView(generics.ListCreateAPIView):
     def get_serializer_class(self):
         if self.request.method == "POST":
             return CustomerWriteSerializer
-        return CustomerListSerializer
+        return CustomerRowSerializer
 
     def create(self, request, *args, **kwargs):
         serializer = CustomerWriteSerializer(data=request.data)
@@ -175,3 +187,32 @@ class ArchiveCustomerView(CustomerArchiveActionView):
 
 class ReactivateCustomerView(CustomerArchiveActionView):
     service = staticmethod(reactivate_customer)
+
+
+class RemoveCustomerView(APIView):
+    """
+    POST {reason}: delete a customer with no history, or archive one with
+    history (requires customers.archive_customer; deleting also needs
+    customers.delete_customer). Returns {outcome, customer}.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        if not request.user.has_perm(ARCHIVE_PERMISSION):
+            raise PermissionDenied("You do not have permission to remove customers.")
+
+        get_object_or_404(Customer, pk=pk)
+        serializer = RemoveCustomerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        outcome, customer = run_service(
+            remove_customer, pk, request.user, serializer.validated_data["reason"]
+        )
+        return Response(
+            {
+                "outcome": outcome.value,
+                "customer": CustomerDetailSerializer(customer).data
+                if customer
+                else None,
+            }
+        )

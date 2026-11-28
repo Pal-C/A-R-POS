@@ -27,6 +27,24 @@ class CustomerListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class CustomerRowSerializer(CustomerListSerializer):
+    """List-page row: adds the address and the non-draft sales count, which
+    customers.selectors.search_customers() annotates (008 research R3)."""
+
+    sales_count = serializers.IntegerField(read_only=True)
+
+    class Meta(CustomerListSerializer.Meta):
+        fields = [*CustomerListSerializer.Meta.fields, "address", "sales_count"]
+        read_only_fields = fields
+
+
+class RemoveCustomerSerializer(serializers.Serializer):
+    """Input for POST /customers/{id}/remove/. Length and blank rules live in
+    customers.services.remove_customer."""
+
+    reason = serializers.CharField(allow_blank=True, required=False, default="")
+
+
 class ArchiveEventSerializer(serializers.ModelSerializer):
     performed_by_name = serializers.CharField(
         source="performed_by.username", read_only=True
@@ -34,7 +52,7 @@ class ArchiveEventSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CustomerAuditEvent
-        fields = ["action", "performed_by", "performed_by_name", "created_at"]
+        fields = ["action", "reason", "performed_by", "performed_by_name", "created_at"]
         read_only_fields = fields
 
 

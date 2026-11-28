@@ -102,6 +102,9 @@ class CustomerAuditEvent(models.Model):
     action = models.CharField(max_length=20, choices=Action.choices)
     customer_ref = models.PositiveIntegerField(db_index=True)
     customer_name = models.CharField(max_length=150)
+    # Why the customer was removed (008 FR-017). Required by
+    # services.remove_customer; blank for reactivations and older events.
+    reason = models.CharField(max_length=500, blank=True, default="")
     performed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
