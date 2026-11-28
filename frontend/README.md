@@ -75,6 +75,11 @@ src/
   only the changed fields). Remove calls `POST /api/customers/{id}/remove/`, and the server
   decides whether to delete the customer (no history) or archive them. The UI calls archived
   customers "Removed".
+- **Analytics** (`features/analytics`): one read-only call, `GET /api/reports/analytics/`,
+  feeds the whole page. The period (`from`, `to`, `group`) lives in the URL, and `period.ts`
+  checks the same limits as the API before sending. The bar chart is plain CSS with a
+  visually hidden table (no chart library). Export builds the CSV in the browser from the
+  same response (`analyticsCsv.ts`).
 - **Design tokens**: colors, fonts, radii and shadows live only in `src/styles/_tokens.scss`.
   Components use the Sass variables or the `--ar-*` custom properties. Never hardcode a color.
 - **Shared components first**: build screens from `components/ui` (constitution Principle III).

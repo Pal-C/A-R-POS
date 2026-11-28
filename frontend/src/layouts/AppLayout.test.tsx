@@ -13,16 +13,15 @@ async function openUserMenu(user: ReturnType<typeof renderApp>['user']) {
 }
 
 describe('AppLayout shell', () => {
-  it('lists the areas in the reference order without POS or Analytics', async () => {
+  it('lists the areas in the reference order without POS', async () => {
     asUser()
     renderApp('/')
     const nav = await screen.findByRole('navigation', { name: 'Main' })
     const labels = within(nav)
       .getAllByRole('link')
       .map((link) => link.textContent)
-    expect(labels).toEqual(['Home', 'Sales', 'Inventory', 'Services', 'Customers', 'Pre-Orders'])
+    expect(labels).toEqual(['Home', 'Sales', 'Inventory', 'Services', 'Customers', 'Pre-Orders', 'Analytics'])
     expect(within(nav).queryByText('POS')).not.toBeInTheDocument()
-    expect(within(nav).queryByText('Analytics')).not.toBeInTheDocument()
   })
 
   it('marks the active area and shows its title and subtitle', async () => {
