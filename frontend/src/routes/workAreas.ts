@@ -148,9 +148,9 @@ export const workAreas: WorkArea[] = [
     path: '/customers',
     navLabel: 'Customers',
     title: 'Customers',
-    subtitle: 'Find and manage customer records',
+    subtitle: 'View customers and their details.',
     icon: Users,
-    load: placeholder,
+    load: () => import('../features/customers/CustomersPage').then((m) => m.CustomersPage),
     count: { noun: 'customers', queryKey: customerKeys.list(), fetch: () => customersApi.list() },
   },
   {

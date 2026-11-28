@@ -16,6 +16,8 @@ describe('badgeFor', () => {
     ['stringing', 'READY', 'Ready for Pickup', 'yellow'],
     ['stringing', 'COMPLETED', 'Completed', 'navy'],
     ['stringing', 'CANCELLED', 'Cancelled', 'black'],
+    ['customer', 'active', 'Active', 'navy'],
+    ['customer', 'archived', 'Removed', 'muted'],
     ['preorder', 'PENDING', 'Pending', 'outline'],
     ['preorder', 'ORDERED', 'Ordered from Supplier', 'sky'],
     ['preorder', 'ARRIVED', 'Arrived', 'yellow'],
