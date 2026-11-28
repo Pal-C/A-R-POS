@@ -49,7 +49,14 @@ export function CustomersPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { hasPermission } = useAuth()
   const canRemove = hasPermission(ARCHIVE_PERMISSION)
-  const [dialog, setDialog] = useState<DialogState>(null)
+  // `?new=1` (Home's Add Customer) opens the Add dialog once (specs/010 R4).
+  const [dialog, setDialog] = useState<DialogState>(() => (searchParams.get('new') === '1' ? { kind: 'add' } : null))
+  useEffect(() => {
+    if (!searchParams.has('new')) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('new')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
 
   const params: CustomerListParams = useMemo(() => {
     const status = searchParams.get('status')

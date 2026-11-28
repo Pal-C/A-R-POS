@@ -60,9 +60,9 @@ export const workAreas: WorkArea[] = [
     path: '/',
     navLabel: 'Home',
     title: 'Home',
-    subtitle: 'Welcome to Ace&Rally POS',
+    subtitle: 'Your store at a glance — sales, services and stock',
     icon: House,
-    load: () => import('../pages/HomePage').then((m) => m.HomePage),
+    load: () => import('../features/home/HomePage').then((m) => m.HomePage),
   },
   {
     path: '/sales',

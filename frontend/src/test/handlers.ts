@@ -33,6 +33,25 @@ export const defaultHandlers = [
   ...['/sales/', '/products/', '/customers/', '/stringing/orders/', '/preorders/'].map((path) =>
     http.get(api(path), emptyPage),
   ),
+  // Home (specs/010) loads these on every visit to "/".
+  ...['/inventory/low-stock/', '/inventory/out-of-stock/'].map((path) => http.get(api(path), emptyPage)),
+  http.get(api('/stringing/orders/status-counts/'), () =>
+    HttpResponse.json({ all: 0, RECEIVED: 0, IN_PROGRESS: 0, READY: 0, COMPLETED: 0, CANCELLED: 0 }),
+  ),
+  http.get(api('/reports/analytics/'), ({ request }) => {
+    const url = new URL(request.url)
+    const zero = '0.00'
+    return HttpResponse.json({
+      date_from: url.searchParams.get('date_from'),
+      date_to: url.searchParams.get('date_to'),
+      grouping: url.searchParams.get('grouping') ?? 'day',
+      summary: { sales_revenue: zero, completed_transactions: 0, service_revenue: zero, service_orders: 0 },
+      buckets: [],
+      top_products: [],
+      stringing: { orders: 0, revenue: zero },
+      revenue_mix: { product_sales: zero, service_revenue: zero },
+    })
+  }),
 ]
 
 /** Simulates a server session for `user`: `me` succeeds and login with password "secret" works. */

@@ -55,6 +55,15 @@ describe('Customers list', () => {
     expect(currentPath()).toBe('/customers?search=nat')
   })
 
+  it('opens Add Customer from Home and drops ?new=1', async () => {
+    asUser()
+    serveCustomers()
+    const { currentPath } = renderApp('/customers?new=1')
+
+    expect(await screen.findByRole('dialog', { name: 'Add Customer' })).toBeInTheDocument()
+    await waitFor(() => expect(currentPath()).toBe('/customers'))
+  })
+
   it('restores search and page from the URL', async () => {
     asUser()
     const urls: URL[] = []
