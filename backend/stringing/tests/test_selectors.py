@@ -132,6 +132,26 @@ class SearchOrdersTests(TestCase):
         )
         self.assertEqual(by_status[0], self.walk_in.pk)
 
+    def test_queue_ordering(self):
+        # Oldest first: a1, b1, walk_in. Ready, then In Progress, then Received.
+        ready = make_order(self.user)
+        for status in (S.IN_PROGRESS, S.READY):
+            change_status(order_id=ready.pk, user=self.user, to_status=status)
+        for order in (self.walk_in, self.a1):
+            change_status(order_id=order.pk, user=self.user, to_status=S.IN_PROGRESS)
+        done = make_order(self.user)
+        make_payment(done, f"{done.total_amount:.2f}")
+        for status in (S.IN_PROGRESS, S.READY, S.COMPLETED):
+            change_status(order_id=done.pk, user=self.user, to_status=status)
+
+        queue = list(
+            search_orders({"ordering": "queue"}).values_list("pk", flat=True)
+        )
+
+        self.assertEqual(
+            queue, [ready.pk, self.a1.pk, self.walk_in.pk, self.b1.pk, done.pk]
+        )
+
     def test_invalid_values_rejected(self):
         cases = {
             "status": "DONE",

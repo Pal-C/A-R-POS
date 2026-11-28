@@ -379,6 +379,35 @@ class SearchAPITests(StringingAPITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("payment_state", response.data)
 
+    def test_work_queue_for_home(self):
+        # specs/010 contracts/stringing-api.md: open orders, Ready first, oldest first.
+        received = make_order(self.manager)
+        in_progress = make_order(self.manager)
+        ready = make_order(self.manager)
+        change_status(order_id=in_progress.pk, user=self.manager, to_status=S.IN_PROGRESS)
+        for status in (S.IN_PROGRESS, S.READY):
+            change_status(order_id=ready.pk, user=self.manager, to_status=status)
+        cancelled = make_order(self.manager)
+        cancel_stringing_order(
+            order_id=cancelled.pk, user=self.manager, reason="x", materials_used=False
+        )
+
+        response = self.client.get(
+            LIST_URL,
+            {"status": "READY,IN_PROGRESS,RECEIVED", "ordering": "queue"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [o["id"] for o in response.data["results"]],
+            [ready.pk, in_progress.pk, received.pk],
+        )
+
+    def test_unknown_ordering_lists_queue(self):
+        response = self.client.get(LIST_URL, {"ordering": "price"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("queue", response.data["ordering"][0])
+
     def test_query_count_constant(self):
         def count_queries():
             with CaptureQueriesContext(connection) as ctx:
