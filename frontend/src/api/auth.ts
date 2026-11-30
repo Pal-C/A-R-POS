@@ -10,6 +10,8 @@ export interface CurrentUser {
   is_superuser: boolean
   /** `"app_label.codename"` strings; UI hints only, the server remains authoritative. */
   permissions: string[]
+  /** External feedback form for demo testers; `null` hides the "Give feedback" link. */
+  feedback_url: string | null
 }
 
 export const authApi = {

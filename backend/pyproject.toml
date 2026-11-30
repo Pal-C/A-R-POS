@@ -1,3 +1,25 @@
+[project]
+name = "ace-rally-pos"
+version = "0.1.0"
+description = "Ace&Rally POS backend"
+requires-python = ">=3.14"
+dependencies = [
+    "Django==6.1.3",
+    "djangorestframework==3.18.3",
+    "django-cors-headers==4.9.0",
+    "django-filter==26.2",
+    "psycopg[binary]==3.3.9",
+    "python-dotenv==1.2.4",
+    "gunicorn==27.0.1",
+    "whitenoise==6.12.0",
+]
+
+[dependency-groups]
+dev = ["ruff==0.17.6"]
+
+[tool.uv]
+package = false
+
 [tool.ruff]
 line-length = 88
 target-version = "py312"
@@ -13,6 +35,8 @@ select = ["E", "W", "F", "I", "B", "UP", "DJ"]
 "*/tests.py" = ["E501"]
 # Django-generated validator paths exceed the line limit.
 "config/settings.py" = ["E501"]
+# Demo catalog is a one-row-per-product data table.
+"demo/seed/catalog.py" = ["E501"]
 
 [tool.ruff.format]
 quote-style = "double"

@@ -1,5 +1,6 @@
 """Serializers for the staff auth endpoints."""
 
+from django.conf import settings
 from django.contrib.auth import authenticate
 from rest_framework import serializers
 
@@ -34,6 +35,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
 
     display_name = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
+    feedback_url = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -45,6 +47,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
             "display_name",
             "is_superuser",
             "permissions",
+            "feedback_url",
         ]
         read_only_fields = fields
 
@@ -53,3 +56,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
 
     def get_permissions(self, user) -> list[str]:
         return sorted(user.get_all_permissions())
+
+    def get_feedback_url(self, user) -> str | None:
+        """External feedback form for testers; ``None`` hides the link."""
+        return settings.FEEDBACK_FORM_URL

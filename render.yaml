@@ -1,0 +1,48 @@
+# Render Blueprint for the Ace&Rally POS stakeholder demo (spec 011).
+# New -> Blueprint in the Render dashboard; enter the `sync: false` values when asked.
+# To leave the free tier, change `plan:` on both resources.
+
+databases:
+  - name: ace-rally-demo-db
+    plan: free
+    databaseName: ace_rally
+    user: ace_admin
+
+services:
+  - type: web
+    name: ace-rally-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ace-rally-demo-db
+          property: connectionString
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECURE_COOKIES
+        value: "True"
+      - key: DJANGO_BEHIND_HTTPS_PROXY
+        value: "True"
+      - key: DJANGO_NUM_PROXIES
+        value: "1"
+      - key: DJANGO_SSL_REDIRECT
+        value: "True"
+      - key: DJANGO_HSTS_SECONDS
+        value: "3600"
+      - key: STORE_TIME_ZONE
+        value: Asia/Manila
+      - key: DEMO_MODE
+        value: "True"
+      - key: DEMO_CASHIER_PASSWORD
+        sync: false
+      - key: DEMO_MANAGER_PASSWORD
+        sync: false
+      - key: FEEDBACK_FORM_URL
+        sync: false

@@ -107,6 +107,38 @@
   gap: 1rem;
 }
 
+.ar-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.9rem;
+  border: 2px solid $ar-grey-300;
+  border-radius: 50rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: $ar-ink-900;
+  text-decoration: none;
+
+  &:hover {
+    border-color: $ar-navy-900;
+  }
+
+  &:focus-visible {
+    outline: 3px solid $ar-navy-900;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 575.98px) {
+    padding: 0.4rem;
+  }
+}
+
+.ar-feedback__label {
+  @media (max-width: 575.98px) {
+    @include visually-hidden;
+  }
+}
+
 .ar-sync {
   display: inline-flex;
   align-items: center;

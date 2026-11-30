@@ -9,6 +9,7 @@ const user: CurrentUser = {
   display_name: 'maria',
   is_superuser: false,
   permissions: [],
+  feedback_url: null,
 }
 const authenticated: AuthState = { status: 'authenticated', user, endReason: null, checkError: null }
 const anonymous: AuthState = { status: 'anonymous', user: null, endReason: null, checkError: null }
