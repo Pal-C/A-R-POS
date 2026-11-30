@@ -49,10 +49,20 @@ ORDER_TOTAL = ExpressionWrapper(
 # Completed and paid in full; see StringingOrder.is_settled.
 SETTLED = Q(status=StringingOrder.Status.COMPLETED, paid_in_full_at__isnull=False)
 
+# Home's work queue (specs/010 R1): ready to hand over first, then the work
+# in progress, then new orders; the longest-waiting first in each group.
+QUEUE_RANK = Case(
+    When(status=StringingOrder.Status.READY, then=Value(0)),
+    When(status=StringingOrder.Status.IN_PROGRESS, then=Value(1)),
+    When(status=StringingOrder.Status.RECEIVED, then=Value(2)),
+    default=Value(3),
+)
+
 ORDERINGS = {
     "-created_at": ("-created_at", "-id"),
     "created_at": ("created_at", "id"),
     "status": ("status", "-created_at", "-id"),
+    "queue": (QUEUE_RANK, "created_at", "id"),
 }
 
 

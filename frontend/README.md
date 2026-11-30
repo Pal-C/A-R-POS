@@ -75,6 +75,11 @@ src/
   only the changed fields). Remove calls `POST /api/customers/{id}/remove/`, and the server
   decides whether to delete the customer (no history) or archive them. The UI calls archived
   customers "Removed".
+- **Home** (`features/home`): each section reads the endpoint its own page uses, so the
+  numbers match. The sources are the analytics report (period cards and the last 7 days),
+  stringing status counts and the list with `ordering=queue`, and the inventory low-stock and
+  out-of-stock lists. Each section loads and fails on its own. "Add customer" links to
+  `/customers?new=1`, which opens the Add dialog.
 - **Analytics** (`features/analytics`): one read-only call, `GET /api/reports/analytics/`,
   feeds the whole page. The period (`from`, `to`, `group`) lives in the URL, and `period.ts`
   checks the same limits as the API before sending. The bar chart is plain CSS with a

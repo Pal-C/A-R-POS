@@ -108,7 +108,8 @@ export interface StringingOrderListParams extends ListParams {
   customer?: number
   received_from?: DateOnly
   received_to?: DateOnly
-  ordering?: '-created_at' | 'created_at' | 'status'
+  /** `queue`: Ready → In Progress → Received, oldest first (specs/010). */
+  ordering?: '-created_at' | 'created_at' | 'status' | 'queue'
 }
 
 export interface StringingStatusChange {
