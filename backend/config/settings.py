@@ -10,9 +10,14 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 import os
+import re
+import warnings
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
+
+from config.env import build_hosts, env_flag, feedback_url_from_env, parse_database_url
 
 load_dotenv()
 
@@ -29,11 +34,13 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() in ("1", "true", "yes")
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-    if host.strip()
-]
+# Render injects RENDER_EXTERNAL_HOSTNAME; it is added to ALLOWED_HOSTS and to
+# CSRF_TRUSTED_ORIGINS (below) so the Blueprint needs no hand-filled URL.
+ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS = build_hosts(
+    os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1"),
+    os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", ""),
+    os.getenv("RENDER_EXTERNAL_HOSTNAME"),
+)
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -59,10 +66,12 @@ INSTALLED_APPS = [
     'stringing',
     'preorders',
     "reports",
+    "demo",
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     'django.contrib.sessions.middleware.SessionMiddleware',
     "corsheaders.middleware.CorsMiddleware",
     'django.middleware.common.CommonMiddleware',
@@ -95,16 +104,24 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME"),
-        "USER": os.getenv("DB_USER"),
-        "PASSWORD": os.getenv("DB_PASSWORD"),
-        "HOST": os.getenv("DB_HOST"),
-        "PORT": os.getenv("DB_PORT"),
+# DATABASE_URL (set by the Render Blueprint) wins; local development keeps DB_*.
+if os.getenv("DATABASE_URL"):
+    DATABASES = {"default": parse_database_url(os.environ["DATABASE_URL"])}
+else:
+    if not DEBUG and not os.getenv("DB_NAME"):
+        raise ImproperlyConfigured(
+            "No database configured: set DATABASE_URL or the DB_* variables."
+        )
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.getenv("DB_NAME"),
+            "USER": os.getenv("DB_USER"),
+            "PASSWORD": os.getenv("DB_PASSWORD"),
+            "HOST": os.getenv("DB_HOST"),
+            "PORT": os.getenv("DB_PORT"),
+        }
     }
-}
 
 
 # Password validation
@@ -146,6 +163,52 @@ STORE_TIME_ZONE = os.getenv("STORE_TIME_ZONE", "Asia/Manila")
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Built single-page app (Vite ``dist/``). WhiteNoise serves its files from the
+# site root (``/assets/...``, ``/favicon.svg``); ``config.spa`` serves
+# ``index.html`` for client-side routes.
+FRONTEND_DIST = Path(
+    os.getenv("FRONTEND_DIST_DIR", str(BASE_DIR.parent / "frontend" / "dist"))
+)
+if FRONTEND_DIST.is_dir():
+    WHITENOISE_ROOT = FRONTEND_DIST
+
+
+# Vite names bundles ``/assets/<name>-<8-char hash>.<ext>``; Django's manifest
+# storage names files ``<name>.<12 hex>.<ext>``. Only these never change.
+_HASHED_ASSET = re.compile(
+    r"^/assets/.+-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$|\.[0-9a-f]{12}\.[A-Za-z0-9]+$"
+)
+
+
+def _is_hashed_asset(path, url):
+    """Content-hashed files (Vite ``assets/`` and manifest static) never change."""
+    return bool(_HASHED_ASSET.search(url))
+
+
+def _no_cache_index(headers, path, url):
+    """``/index.html`` must always be revalidated, like the SPA fallback view."""
+    if url == "/index.html":
+        headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
+
+
+WHITENOISE_IMMUTABLE_FILE_TEST = _is_hashed_asset
+WHITENOISE_ADD_HEADERS_FUNCTION = _no_cache_index
+
+# Local runs and tests have no collectstatic output; that is expected.
+warnings.filterwarnings("ignore", message="No directory at: .*staticfiles")
+
+# Hashed, compressed static files need ``collectstatic`` output, so only the
+# Docker image (which runs collectstatic) turns this on. Local runs and tests
+# with DEBUG off keep the default storage and don't need a manifest.
+if env_flag(os.getenv("DJANGO_MANIFEST_STATIC")):
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        },
+    }
 
 
 # Email
@@ -182,11 +245,18 @@ CSRF_COOKIE_SECURE = SECURE_COOKIES
 # X-Forwarded-Proto header, or the CSRF origin check rejects every login.
 if os.getenv("DJANGO_BEHIND_HTTPS_PROXY", "False").lower() in ("1", "true", "yes"):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-CSRF_TRUSTED_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
-    if origin.strip()
-]
+
+# HTTPS (production). /healthz stays reachable over plain HTTP for the
+# platform's internal health check.
+SECURE_SSL_REDIRECT = env_flag(os.getenv("DJANGO_SSL_REDIRECT"))
+SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
+SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_HSTS_SECONDS", "0"))
+
+# External feedback form linked from the app header; None hides the link.
+FEEDBACK_FORM_URL = feedback_url_from_env(os.getenv("FEEDBACK_FORM_URL"))
+
+# Enables the ``seed_demo`` command (demo deployments only).
+DEMO_MODE = env_flag(os.getenv("DEMO_MODE"))
 
 REST_FRAMEWORK = {
     # Session-only: unauthenticated requests get 401, permission failures 403.

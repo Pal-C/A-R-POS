@@ -3,6 +3,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.cache import cache
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient, APITestCase
 
@@ -17,6 +18,7 @@ CURRENT_USER_KEYS = {
     "display_name",
     "is_superuser",
     "permissions",
+    "feedback_url",
 }
 
 
@@ -188,3 +190,20 @@ class MeTests(APITestCase):
         response = self.client.get(reverse("auth-me"))
 
         self.assertEqual(response.data["display_name"], "solo")
+
+    @override_settings(FEEDBACK_FORM_URL="https://forms.gle/demo")
+    def test_includes_configured_feedback_url(self):
+        self.client.force_authenticate(make_staff())
+
+        response = self.client.get(reverse("auth-me"))
+
+        self.assertEqual(response.data["feedback_url"], "https://forms.gle/demo")
+        self.assertEqual(set(response.data), CURRENT_USER_KEYS)
+
+    @override_settings(FEEDBACK_FORM_URL=None)
+    def test_feedback_url_is_null_when_not_configured(self):
+        self.client.force_authenticate(make_staff())
+
+        response = self.client.get(reverse("auth-me"))
+
+        self.assertIsNone(response.data["feedback_url"])

@@ -15,7 +15,9 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+
+from config.spa import api_not_found, healthz, spa_index
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -27,4 +29,8 @@ urlpatterns = [
     path("api/preorders/", include("preorders.urls")),
     path("api/reports/", include("reports.urls")),
     path("api/auth/", include("accounts.urls")),
+    re_path(r"^api/", api_not_found),
+    path("healthz", healthz, name="healthz"),
+    # Must stay last: every other GET path is a client-side route.
+    re_path(r"^(?!(?:api|admin|static)(?:/|$)).*$", spa_index, name="spa-index"),
 ]

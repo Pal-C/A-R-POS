@@ -1,3 +1,4 @@
+import { FeedbackLink } from './FeedbackLink'
 import { SyncPill } from './SyncPill'
 import { UserBadge } from './UserBadge'
 
@@ -9,6 +10,7 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
         {subtitle && <p className="ar-page-title__subtitle">{subtitle}</p>}
       </div>
       <div className="ar-shell__header-aside">
+        <FeedbackLink />
         <SyncPill />
         <UserBadge />
       </div>

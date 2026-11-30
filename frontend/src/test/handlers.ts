@@ -12,6 +12,7 @@ export const staffUser: CurrentUser = {
   display_name: 'Maria Santos',
   is_superuser: false,
   permissions: [],
+  feedback_url: null,
 }
 
 export const unauthenticated = () =>

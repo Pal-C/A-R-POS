@@ -11,6 +11,8 @@ describe('WorkAreaPlaceholder record count', () => {
     renderApp('/preorders')
 
     expect(await screen.findByText('3 pre-orders')).toBeInTheDocument()
+    // Spec 011 FR-017: pre-orders stay "coming soon" in the demo.
+    expect(screen.getByText('This screen is coming soon.')).toBeInTheDocument()
   })
 
   it('shows the empty state', async () => {
